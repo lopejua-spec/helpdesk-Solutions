@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Helpdesk Prototype</title>
+  <style>
+    body { font-family: Arial; background:#f4f4f4; margin:0; }
+    .container { max-width:900px; margin:40px auto; background:white; padding:20px; border-radius:10px; }
+    input, select, button, textarea { width:100%; margin:5px 0; padding:8px; }
+    button { cursor:pointer; }
+    .hidden { display:none; }
+    .ticket { border:1px solid #ddd; padding:10px; margin:10px 0; border-radius:6px; }
+    .admin { background:#fff7e6; }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <!-- LOGIN -->
+  <div id="loginView">
+    <h2>Login</h2>
+    <input id="username" placeholder="admin, user1, user2">
+    <button onclick="login()">Login</button>
+  </div>
+
+  <!-- USER DASHBOARD -->
+  <div id="userView" class="hidden">
+    <h2>User Dashboard</h2>
+    <p id="welcome"></p>
+
+    <h3>Create Ticket</h3>
+    <input id="title" placeholder="Title">
+    <textarea id="desc" placeholder="Description"></textarea>
+    <button onclick="createTicket()">Submit Ticket</button>
+
+    <h3>Your Tickets</h3>
+    <div id="userTickets"></div>
+
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- ADMIN DASHBOARD -->
+  <div id="adminView" class="hidden">
+    <h2>Admin Dashboard</h2>
+    <div id="allTickets"></div>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+</div>
+
+<script>
+let currentUser = null;
+
+// LOGIN
+function login() {
+  const u = document.getElementById("username").value;
+  if (!u) return alert("Enter username");
+
+  currentUser = u;
+  localStorage.setItem("currentUser", u);
+
+  document.getElementById("loginView").classList.add("hidden");
+
+  if (u === "admin") {
+    document.getElementById("adminView").classList.remove("hidden");
+    loadAdmin();
+  } else {
+    document.getElementById("userView").classList.remove("hidden");
+    document.getElementById("welcome").innerText = "Welcome " + u;
+    loadUserTickets();
+  }
+}
+
+// STORAGE
+function getTickets() {
+  return JSON.parse(localStorage.getItem("tickets") || "[]");
+}
+
+function saveTickets(tickets) {
+  localStorage.setItem("tickets", JSON.stringify(tickets));
+}
+
+// CREATE TICKET
+function createTicket() {
+  const title = document.getElementById("title").value;
+  const desc = document.getElementById("desc").value;
+
+  if (!title) return alert("Title required");
+
+  const tickets = getTickets();
+
+  tickets.push({
+    id: Date.now(),
+    title,
+    desc,
+    user: currentUser,
+    assignedTo: null,
+    status: "Open"
+  });
+
+  saveTickets(tickets);
+  loadUserTickets();
+}
+
+
+function loadUserTickets() {
+  const tickets = getTickets();
+
+  
+  const visibleTickets = tickets.filter(t =>
+    t.user === currentUser || t.assignedTo === currentUser
+  );
+
+  const container = document.getElementById("userTickets");
+  container.innerHTML = "";
+
+  if (visibleTickets.length === 0) {
+    container.innerHTML = "<p>No tickets yet</p>";
+    return;
+  }
+
+  visibleTickets.forEach(t => {
+    container.innerHTML += `
+      <div class="ticket">
+        <b>${t.title}</b>
+        <p>${t.desc}</p>
+        <p>Status: ${t.status}</p>
+        <p>Assigned to: ${t.assignedTo || "None"}</p>
+      </div>
+    `;
+  });
+}
+
+// ADMIN VIEW
+function loadAdmin() {
+  const tickets = getTickets();
+  const container = document.getElementById("allTickets");
+  container.innerHTML = "";
+
+  tickets.forEach(t => {
+    container.innerHTML += `
+      <div class="ticket admin">
+        <b>${t.title}</b>
+        <p>${t.desc}</p>
+        <p>Created by: ${t.user}</p>
+
+        <label>Assign:</label>
+        <select onchange="assignTicket(${t.id}, this.value)">
+          <option value="">Unassigned</option>
+          <option value="user1" ${t.assignedTo==="user1"?"selected":""}>user1</option>
+          <option value="user2" ${t.assignedTo==="user2"?"selected":""}>user2</option>
+        </select>
+
+        <label>Status:</label>
+        <select onchange="updateStatus(${t.id}, this.value)">
+          <option ${t.status==="Open"?"selected":""}>Open</option>
+          <option ${t.status==="In-Progress"?"selected":""}>In-Progress</option>
+          <option ${t.status==="Closed"?"selected":""}>Closed</option>
+        </select>
+      </div>
+    `;
+  });
+}
+
+// ADMIN ACTIONS
+function assignTicket(id, user) {
+  const tickets = getTickets();
+  const t = tickets.find(t => t.id === id);
+
+  t.assignedTo = user;
+  saveTickets(tickets);
+
+  loadAdmin();
+  loadUserTickets(); 
+}
+
+function updateStatus(id, status) {
+  const tickets = getTickets();
+  const t = tickets.find(t => t.id === id);
+
+  t.status = status;
+  saveTickets(tickets);
+
+  loadAdmin();
+  loadUserTickets();
+}
+
+// LOGOUT
+function logout() {
+  localStorage.removeItem("currentUser");
+  location.reload();
+}
+
+// AUTO LOGIN
+window.onload = () => {
+  const u = localStorage.getItem("currentUser");
+  if (u) {
+    document.getElementById("username").value = u;
+    login();
+  }
+};
+
+
+setInterval(() => {
+  if (!currentUser) return;
+
+  if (currentUser === "admin") {
+    loadAdmin();
+  } else {
+    loadUserTickets();
+  }
+}, 1500);
+</script>
+
+</body>
+</html>
